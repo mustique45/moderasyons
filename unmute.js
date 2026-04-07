@@ -1,0 +1,72 @@
+const { EmbedBuilder, PermissionsBitField } = require('discord.js');
+const database = require('../database.json');
+
+module.exports = {
+    name: 'unmute',
+    description: 'Kullanıcının mute rolünü kaldırır ve log atar',
+    async execute(message, args) {
+
+        // Yetki kontrolü
+        if(message.author.id !== database.ownerId && !message.member.permissions.has(PermissionsBitField.Flags.Administrator)){
+            return message.channel.send({ embeds: [new EmbedBuilder()
+                .setTitle('❌ Yetkisiz')
+                .setDescription('Bu komutu kullanmak için **Yönetici** olmalı veya bot sahibi olmalısın!')
+                .setColor(database.embedColor)
+                .setFooter({ text: database.embedFooter })
+                .setTimestamp()
+            ]});
+        }
+
+        const user = message.mentions.members.first();
+        if(!user) return message.channel.send({ embeds: [new EmbedBuilder()
+            .setTitle('❌ Hata')
+            .setDescription('Unmute uygulanacak kullanıcıyı etiketleyin! Örn: `!unmute @kullanıcı`')
+            .setColor(database.embedColor)
+            .setFooter({ text: database.embedFooter })
+            .setTimestamp()
+        ]});
+
+        const role = message.guild.roles.cache.get(database.muteRoleId);
+        if(!role) return message.channel.send({ embeds: [new EmbedBuilder()
+            .setTitle('❌ Hata')
+            .setDescription('Sunucuda mute rolü yok! Bot mute rolünü otomatik oluşturacak ve mute komutunu tekrar deneyin.')
+            .setColor(database.embedColor)
+            .setFooter({ text: database.embedFooter })
+            .setTimestamp()
+        ]});
+
+        try {
+            await user.roles.remove(role);
+
+            message.channel.send({ embeds: [new EmbedBuilder()
+                .setTitle('✅ Kullanıcı Unmutelendi')
+                .setDescription(`${user} unmutelendi!`)
+                .setColor(database.embedColor)
+                .setFooter({ text: database.embedFooter })
+                .setTimestamp()
+            ]});
+
+            // Log kanalı varsa
+            if(database.muteLogChannelId){
+                const logChannel = message.guild.channels.cache.get(database.muteLogChannelId);
+                if(logChannel) logChannel.send({ embeds: [new EmbedBuilder()
+                    .setTitle('🔊 Unmute')
+                    .setDescription(`${user} kullanıcısının mutesi ${message.author} tarafından kaldırıldı.`)
+                    .setColor(database.embedColor)
+                    .setFooter({ text: database.embedFooter })
+                    .setTimestamp()
+                ]});
+            }
+
+        } catch(err){
+            console.error(err);
+            message.channel.send({ embeds: [new EmbedBuilder()
+                .setTitle('❌ Hata')
+                .setDescription('Mute rolü alınırken bir hata oluştu! Botun yetkilerini kontrol edin.')
+                .setColor(database.embedColor)
+                .setFooter({ text: database.embedFooter })
+                .setTimestamp()
+            ]});
+        }
+    }
+};
